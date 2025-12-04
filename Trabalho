@@ -1,0 +1,126 @@
+import pygame
+import time
+import numpy as np
+import random
+
+
+x = 0
+y = 1
+
+# Classe das Bolas
+class Bola:
+    def __init__(self, posx, posy, vx, vy, r, m):
+        # posição armazenada como vetor numpy
+        # velocidade também como vetor
+        self.vel = np.array([vx, vy])
+        self.pos = np.array([posx, posy], dtype=float)
+        self.raio = r
+        self.mass = m
+
+    # Formula Posição
+    def attPos(self, dt):
+        self.pos += self.vel * dt
+
+    # Colisão Paredes
+    def colisao_parede(self):
+        if (self.pos[x] + self.raio > 720):
+            self.pos[x] = 720 - self.raio
+            self.vel[x] *= -1
+        elif (self.pos[x] - self.raio < 0):
+            self.pos[x] = self.raio
+            self.vel[x] *= -1
+        if (self.pos[y] + self.raio > 480):
+            self.pos[y] = 480 - self.raio
+            self.vel[y] *= -1
+        elif (self.pos[y] - self.raio < 0):
+            self.pos[y] = self.raio
+            self.vel[y] *= -1
+
+    # Checa se teve colisão
+    def colisao_bola(self, outra_bola, dist):
+        if dist < (self.raio + outra_bola.raio):
+                v1 = self.vel.copy()
+                v2 = outra_bola.vel.copy()
+                pos1 = self.pos.copy()
+                pos2 = outra_bola.pos.copy()
+                if np.inner(v1-v2, pos1-pos2) < 0:
+                    self.vel = v1 - ((2*outra_bola.mass)/(self.mass+outra_bola.mass)*(np.inner((v1-v2),(pos1-pos2))/(np.linalg.norm(dist)**2))*(pos1-pos2))
+                    outra_bola.vel = v2 - ((2*self.mass)/(outra_bola.mass+self.mass)*(np.inner((v2-v1),(pos2-pos1))/(np.linalg.norm(dist)**2))*(pos2-pos1))
+
+
+lista_particulas = []
+n_particulas = 60
+
+# cria as bolinhas
+for i in range(n_particulas):
+    # cria e randomiza a posição e a velocidade
+    spawnouDentro = False
+    raio = random.randint(10,25)
+    massa = 3*raio
+    pos_x = random.randint((1+raio),720-raio-1)
+    pos_y = random.randint(raio+1,480-raio-1)
+    velY = random.randint(-100,100)
+    velX = random.randint(-100,100)
+
+    concorrenteBola = Bola(pos_x, pos_y, velX, velY, raio, massa)
+
+    for bola in lista_particulas:
+        distX = concorrenteBola.pos[x] - bola.pos[x]
+        distY = concorrenteBola.pos[y] - bola.pos[y]
+
+        dist = distX*distX + distY*distY
+        limite = (bola.raio+concorrenteBola.raio)*(bola.raio+concorrenteBola.raio)
+
+        if dist < limite:
+            spawnouDentro = True
+            break
+    
+    if not spawnouDentro:
+        lista_particulas.append(concorrenteBola)
+
+pygame.init()
+
+# tamanho da janela
+weight, width = 720, 480
+w = pygame.display.set_mode((weight, width))
+
+FPS = 60
+clock = pygame.time.Clock()
+
+run = True
+while run:
+    dt = clock.tick(FPS) / 1000  # delta time
+
+    # fecha a janela
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            run = False
+
+    # Move e desenha cada bola
+    for bola in lista_particulas:
+        bola.attPos(dt)
+        bola.colisao_parede()
+    
+    # Verifica a colisão entre as bolas
+    for i in range(len(lista_particulas)):
+        bola1 = lista_particulas[i]
+
+        for j in range(i + 1, len(lista_particulas)):
+            bola2 = lista_particulas[j]
+
+            # calcula distância entre bolas
+            dist = np.linalg.norm(bola1.pos - bola2.pos)
+
+            #print("Distância da Partícula", i, "para a partícula ", j, ": ", dist)
+            #print("\n")
+
+            # chama colisão
+            bola1.colisao_bola(bola2, dist)
+    w.fill((150, 150, 150))  # fundo
+
+    for bola in lista_particulas:
+        pygame.draw.circle(w, (0, 0, 0), (int(bola.pos[x]), int(bola.pos[y])), bola.raio)
+
+    pygame.display.update()
+
+pygame.quit()
